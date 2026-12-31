@@ -12,7 +12,7 @@ export const ROBOT_TYPES = {
 
 const CLEAR_SECONDS = 5;
 const STABILIZE_SECONDS = 7;
-const PERCEPTION_COOLDOWN_TICKS = 40;
+const INVESTIGATE_SECONDS = 2.5;
 const DETECT_TOLERANCE = 2.2; // cells
 
 export function createSim(world, opts = {}) {
@@ -32,14 +32,13 @@ export function createSim(world, opts = {}) {
     fog: new Uint8Array(world.w * world.h),       // 0 unknown, 1 explored
     visible: new Uint8Array(world.w * world.h),   // recomputed per tick
     orders: {},                                    // robotId -> order
-    pendingPerception: [],                         // queue for outer layer
-    perceptionResults: [],                         // log of resolved events
-    cooldowns: new Map(),                          // targetKey -> tick when retry allowed
+    contacts: [],                                  // suspected contacts (possible false positives)
+    detectionLog: [],                              // every reported detection with outcome
     events: [],                                    // per-tick events for fx/log
     log: [],
     aftershocks: opts.aftershocks ?? defaultAftershocks(world),
     metrics: null,
-    seqPerception: 1,
+    seqContact: 1,
   };
 
   robots.forEach(r => { sim.orders[r.id] = { type: 'explore' }; });
@@ -120,111 +119,53 @@ export function createSim(world, opts = {}) {
   }
 
   // ---------- perception ----------
+  // The sim never sees classifier internals. The outer layer renders camera
+  // frames, detects heat blobs in pixels and classifies them with a vision
+  // model. Positive classifications arrive here as reported detections.
+  // The sim scores them against ground truth: near a real victim means a
+  // confirmed detection, anywhere else spawns a suspected contact that will
+  // cost real robot time to investigate. That cost is the price of false
+  // positives, exactly like field SAR.
 
-  function targetKey(kind, id) { return kind + ':' + id; }
-
-  function scanPerception() {
-    for (const r of robots) {
-      const rcx = Math.floor(r.x), rcy = Math.floor(r.y);
-      const check = (kind, id, x, y) => {
-        const key = targetKey(kind, id);
-        if ((sim.cooldowns.get(key) ?? 0) > sim.tick) return;
-        if (sim.pendingPerception.some(p => p.targetKey === key)) return;
-        const dx = x - rcx, dy = y - rcy;
-        if (dx * dx + dy * dy > r.sensor * r.sensor) return;
-        if (!lineOfSight(rcx, rcy, x, y, blockedForLos)) return;
-        const radius = r.sensor + 1;
-        sim.pendingPerception.push({
-          id: sim.seqPerception++,
-          targetKey: key, kind, targetId: id,
-          robotId: r.id, cx: rcx, cy: rcy, radius,
-          x, y,
-          targets: collectViewportTargets(rcx, rcy, radius),
-          issuedTick: sim.tick,
-        });
-      };
-      for (const v of world.victims) {
-        if (v.detected || v.extracted || v.decay <= 0) continue;
-        check('victim', v.id, v.x, v.y);
-      }
-      for (let i = 0; i < world.decoys.length; i++) {
-        const d = world.decoys[i];
-        if (d.cleared) continue;
-        check('decoy', i, d.x, d.y);
-      }
-    }
-  }
-
-  function collectViewportTargets(cx, cy, radius) {
-    const out = [];
+  function reportDetection(x, y, confidence, robotId) {
+    let best = null, bestDist = Infinity;
     for (const v of world.victims) {
-      if (v.extracted) continue;
-      if (Math.abs(v.x - cx) <= radius && Math.abs(v.y - cy) <= radius) {
-        out.push({ kind: 'victim', id: v.id, x: v.x, y: v.y });
-      }
+      if (v.detected || v.extracted || v.decay <= 0) continue;
+      const d = Math.hypot(x - (v.x + 0.5), y - (v.y + 0.5));
+      if (d < bestDist) { bestDist = d; best = v; }
     }
-    world.decoys.forEach((d, i) => {
-      if (Math.abs(d.x - cx) <= radius && Math.abs(d.y - cy) <= radius) {
-        out.push({ kind: 'decoy', id: i, x: d.x, y: d.y });
-      }
-    });
-    return out;
+    const record = { x, y, confidence, robotId, tick: sim.tick };
+    if (best && bestDist <= DETECT_TOLERANCE) {
+      best.detected = true;
+      record.outcome = 'victim';
+      record.victimId = best.id;
+      sim.detectionLog.push(record);
+      emit('detection', { victim: best.id, robot: robotId, confidence: +confidence.toFixed(2), dist: +bestDist.toFixed(2) });
+      return { outcome: 'victim', victimId: best.id };
+    }
+    // no real victim there: suspected contact, a false positive with teeth
+    const contact = {
+      id: sim.seqContact++,
+      x: Math.max(1, Math.min(world.w - 2, Math.round(x))),
+      y: Math.max(1, Math.min(world.h - 2, Math.round(y))),
+      state: 'suspected', confidence,
+    };
+    sim.contacts.push(contact);
+    record.outcome = 'ghost';
+    record.contactId = contact.id;
+    sim.detectionLog.push(record);
+    emit('suspect', { contact: contact.id, robot: robotId, x: contact.x, y: contact.y, confidence: +confidence.toFixed(2) });
+    return { outcome: 'ghost', contactId: contact.id };
   }
 
-  // Result from real visual inference: points in viewport-normalized [0,1000]
-  // coords converted by caller into world cells before passing here.
-  function applyPerception(perceptionId, result) {
-    const i = sim.pendingPerception.findIndex(p => p.id === perceptionId);
-    if (i < 0) return false;
-    const p = sim.pendingPerception.splice(i, 1)[0];
-    const matches = [];
-    for (const pt of result.points ?? []) {
-      let best = null, bestDist = Infinity;
-      for (const t of p.targets) {
-        const d = Math.hypot(pt.x - t.x, pt.y - t.y);
-        if (d < bestDist) { bestDist = d; best = t; }
-      }
-      if (best && bestDist <= DETECT_TOLERANCE) {
-        matches.push({ target: best, dist: bestDist, label: pt.label ?? '' });
-      } else if (best) {
-        matches.push({ target: null, dist: bestDist, label: pt.label ?? '', stray: true });
-      }
+  function nearestContact(r) {
+    let best = null, bestD = Infinity;
+    for (const c of sim.contacts) {
+      if (c.state !== 'suspected') continue;
+      const d = Math.abs(c.x - Math.floor(r.x)) + Math.abs(c.y - Math.floor(r.y));
+      if (d < bestD) { bestD = d; best = c; }
     }
-    const victimHit = matches.find(m => m.target && m.target.kind === 'victim');
-    const decoyHit = matches.find(m => m.target && m.target.kind === 'decoy');
-    const record = { ...p, matches, victimHit: !!victimHit, decoyHit: !!decoyHit, resolvedTick: sim.tick };
-    sim.perceptionResults.push(record);
-
-    if (victimHit) {
-      const v = world.victims[victimHit.target.id];
-      if (!v.detected) {
-        v.detected = true;
-        emit('detection', { victim: v.id, robot: p.robotId, by: result.source ?? 'ai' });
-      }
-    } else {
-      sim.cooldowns.set(p.targetKey, sim.tick + PERCEPTION_COOLDOWN_TICKS);
-    }
-    if (decoyHit) {
-      const d = world.decoys[decoyHit.target.id];
-      if (!d.cleared) {
-        d.cleared = true;
-        emit('false_alarm', { decoy: decoyHit.target.id, robot: p.robotId });
-      }
-    }
-    if (!victimHit && result.noSurvivor) {
-      // Model looked and saw nothing: longer cooldown, honest negative.
-      sim.cooldowns.set(p.targetKey, sim.tick + PERCEPTION_COOLDOWN_TICKS * 2);
-    }
-    return true;
-  }
-
-  function expirePerception() {
-    // Drop requests pending too long (quota outage etc.): mark for retry.
-    const stale = sim.pendingPerception.filter(p => sim.tick - p.issuedTick > 160);
-    for (const p of stale) {
-      sim.pendingPerception.splice(sim.pendingPerception.indexOf(p), 1);
-      sim.cooldowns.set(p.targetKey, sim.tick + PERCEPTION_COOLDOWN_TICKS);
-    }
+    return best;
   }
 
   // ---------- executive ----------
@@ -302,6 +243,10 @@ export function createSim(world, opts = {}) {
     if (r.type === 'medic' && r.carrying == null && order.type === 'explore') {
       const v = world.victims.find(v => v.detected && !v.stabilized && !v.extracted && v.decay > 0);
       if (v) sim.orders[r.id] = { type: 'rescue', victimId: v.id, auto: true };
+      else {
+        const c = nearestContact(r);
+        if (c) sim.orders[r.id] = { type: 'investigate', contactId: c.id, auto: true };
+      }
     }
 
     const o = sim.orders[r.id];
@@ -343,6 +288,26 @@ export function createSim(world, opts = {}) {
       } else if (!r.path && sim.tick >= r.nextReplanTick) {
         r.nextReplanTick = sim.tick + 6;
         planPath(r, adj.x, adj.y);
+      }
+      return;
+    }
+
+    if (o.type === 'investigate' && r.type === 'medic') {
+      const c = sim.contacts.find(cc => cc.id === o.contactId);
+      if (!c || c.state !== 'suspected') { sim.orders[r.id] = { type: 'explore' }; return; }
+      const dist = Math.hypot(r.x - (c.x + 0.5), r.y - (c.y + 0.5));
+      if (dist < 1.4) {
+        r.action = { type: 'investigate', contactId: c.id };
+        r.actionTicks = Math.ceil(INVESTIGATE_SECONDS / tickSeconds);
+        r.path = null;
+        emit('investigate_start', { robot: r.id, contact: c.id });
+      } else if (!r.path && sim.tick >= r.nextReplanTick) {
+        r.nextReplanTick = sim.tick + 6;
+        if (!planPath(r, c.x, c.y)) {
+          c.state = 'unreachable';
+          emit('investigate_failed', { robot: r.id, contact: c.id });
+          sim.orders[r.id] = { type: 'explore' };
+        }
       }
       return;
     }
@@ -437,6 +402,14 @@ export function createSim(world, opts = {}) {
       }
       const o = sim.orders[r.id];
       if (o.type !== 'clear') sim.orders[r.id] = o;
+    } else if (a.type === 'investigate') {
+      const c = sim.contacts.find(cc => cc.id === a.contactId);
+      if (c && c.state === 'suspected') {
+        c.state = 'cleared';
+        emit('false_alarm', { robot: r.id, contact: c.id, x: c.x, y: c.y });
+      }
+      const o2 = sim.orders[r.id];
+      if (o2.type === 'investigate') sim.orders[r.id] = { type: 'explore' };
     } else if (a.type === 'stabilize') {
       const v = world.victims[a.victimId];
       if (v && !v.stabilized) {
@@ -505,9 +478,6 @@ export function createSim(world, opts = {}) {
       revealAround(r);
     }
 
-    scanPerception();
-    expirePerception();
-
     const unresolved = world.victims.filter(v => !v.extracted && v.decay > 0);
     if (unresolved.length === 0 || sim.time >= missionSeconds) {
       sim.finished = true;
@@ -530,23 +500,23 @@ export function createSim(world, opts = {}) {
         if (sim.fog[i] === 1) explored++;
       }
     }
-    const hits = sim.perceptionResults.filter(p => p.victimHit).length;
-    const decoyHits = sim.perceptionResults.filter(p => !p.victimHit && p.decoyHit).length;
-    const misses = sim.perceptionResults.filter(p => !p.victimHit && !p.decoyHit).length;
+    const reports = sim.detectionLog.length;
+    const hits = sim.detectionLog.filter(p => p.outcome === 'victim').length;
+    const ghosts = sim.detectionLog.filter(p => p.outcome === 'ghost').length;
+    const ghostsCleared = sim.contacts.filter(c => c.state === 'cleared').length;
     return {
       totalVictims: total, extracted, lost, detected,
       extractedPct: total ? extracted / total : 0,
       exploredPct: openTotal ? explored / openTotal : 0,
       missionSeconds: Math.round(sim.time),
-      perception: { attempts: sim.perceptionResults.length, hits, falseAlarms: decoyHits, misses },
+      perception: { attempts: reports, hits, falseAlarms: ghosts, ghostsCleared },
     };
   }
 
   return {
     world, robots, sim,
-    tick, setOrder, applyPerception,
+    tick, setOrder, reportDetection,
     get finished() { return sim.finished; },
-    get pendingPerception() { return sim.pendingPerception; },
     get metrics() { return sim.metrics; },
     snapshot() {
       return {

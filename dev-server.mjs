@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { perceive, plan, report, transcribe, verifyDetection, scoreMission } from './serverlib/gemini.js';
+import { perceive, plan, report, transcribe, verifyDetection, scoreMission, classifyBlob } from './serverlib/gemini.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const PORT = process.env.PORT ?? 3787;
@@ -21,6 +21,7 @@ const handlers = {
   '/api/report': report,
   '/api/transcribe': transcribe,
   '/api/verify-detection': verifyDetection,
+  '/api/classify': classifyBlob,
   '/api/score-mission': scoreMission,
 };
 

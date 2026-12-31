@@ -3,6 +3,7 @@
 import { generateWorld } from './engine/world.js';
 import { createSim, ROBOT_TYPES } from './engine/sim.js';
 import { renderViewport } from './engine/softrender.js';
+import { createPerceptionLoop } from './engine/perceptionloop.js';
 import { createMapRenderer } from './ui/render.js';
 
 const $ = (id) => document.getElementById(id);
@@ -11,9 +12,9 @@ const camera = $('camera');
 const camCtx = camera.getContext('2d');
 
 let game = null;
+let perception = null;
 let seed = Math.floor(Math.random() * 100000);
 let selectedRobot = 'scout';
-let perceptionBusy = 0;
 let reportRequested = false;
 const mapRenderer = createMapRenderer(tactical);
 
@@ -21,6 +22,12 @@ function newMission() {
   seed = Math.floor(Math.random() * 100000);
   const world = generateWorld(seed);
   game = createSim(world);
+  perception = createPerceptionLoop({
+    sim: game, world,
+    classify: classifyRemote,
+    encodeFrame: frameToPng,
+    onEvent: onPerceptionEvent,
+  });
   reportRequested = false;
   $('report-modal').classList.add('hidden');
   $('log').innerHTML = '';
@@ -45,61 +52,27 @@ function fmtTime(sec) {
 }
 
 // ---------- perception orchestration ----------
-// For each pending perception event, render the exact viewport frame in
-// software, send it to ER 2 through the proxy, and apply the honest result.
+// Honest pipeline: classical blob detection on camera pixels proposes heat
+// sources, Decision 2 classifies each zoomed crop as living human or not.
 
-async function pumpPerception() {
-  if (!game || perceptionBusy >= 1) return;
-  const p = game.pendingPerception[0];
-  if (!p) return;
-  perceptionBusy++;
-  try {
-    const robot = game.robots.find(r => r.id === p.robotId);
-    const frame = renderViewport(game.world, p.cx, p.cy, p.radius, 16, game.sim.tick);
-    const png = await frameToPng(frame);
-    const res = await fetch('/api/perceive', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ imageBase64: png }),
-    });
-    if (!res.ok) throw new Error('proxy ' + res.status);
-    const out = await res.json();
-    // convert normalized viewport points to world cell coords
-    const cells = p.radius * 2 + 1;
-    const x0 = p.cx - p.radius, y0 = p.cy - p.radius;
-    const points = (out.points ?? []).map(pt => ({
-      x: x0 + (pt.nx / 1000) * cells,
-      y: y0 + (pt.ny / 1000) * cells,
-      label: pt.label,
-    }));
-    const had = game.pendingPerception.some(q => q.id === p.id);
-    if (had) {
-      game.applyPerception(p.id, { points, noSurvivor: points.length === 0, source: 'er2' });
-      if (points.length > 0) {
-        $('perception-status').textContent = `er2 saw ${points.length} candidate(s) in ${(out.latencyMs / 1000).toFixed(1)}s`;
-      } else {
-        $('perception-status').textContent = 'er2: no survivor in frame';
-      }
-    }
-  } catch (e) {
-    // quota or network trouble: expire this one so the sim retries later
-    const idx = game.pendingPerception.findIndex(q => q.id === p.id);
-    if (idx >= 0) game.pendingPerception.splice(idx, 1);
-    $('perception-status').textContent = 'perception uplink degraded, retrying';
-  } finally {
-    perceptionBusy--;
-  }
+async function classifyRemote(imageBase64) {
+  const res = await fetch('/api/classify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ imageBase64 }),
+  });
+  if (!res.ok) throw new Error('proxy ' + res.status);
+  return await res.json();
 }
 
-async function frameToPng(frame) {
-  const c = document.createElement('canvas');
-  c.width = frame.width; c.height = frame.height;
-  const x = c.getContext('2d');
-  const img = x.createImageData(frame.width, frame.height);
-  img.data.set(frame.data);
-  x.putImageData(img, 0, 0);
-  const url = c.toDataURL('image/png');
-  return url.split(',')[1];
+function onPerceptionEvent(e) {
+  if (e.type === 'classify_positive') {
+    $('perception-status').textContent = `heat source classified HUMAN p=${e.pYes.toFixed(2)}`;
+  } else if (e.type === 'classify_negative') {
+    $('perception-status').textContent = `heat source rejected, not human (p=${e.pYes.toFixed(2)})`;
+  } else if (e.type === 'classify_error') {
+    $('perception-status').textContent = 'perception uplink degraded';
+  }
 }
 
 // ---------- camera panel ----------
@@ -281,8 +254,11 @@ function drainEvents() {
     const key = `${e.tick}:${e.type}:${e.robot ?? ''}:${e.victim ?? ''}:${e.decoy ?? ''}`;
     if (seenEvents.has(key)) continue;
     seenEvents.add(key);
-    if (e.type === 'detection') logLine(`SURVIVOR DETECTED by ${e.robot} (visual confirmation)`, 'l-detection');
-    else if (e.type === 'false_alarm') logLine(`false alarm: heat source was not human`, 'warn');
+    if (e.type === 'detection') logLine(`SURVIVOR DETECTED by ${e.robot} (machine vision, p=${e.confidence ?? '?'})`, 'l-detection');
+    else if (e.type === 'suspect') logLine(`heat source at ${e.x},${e.y} classified human (p=${e.confidence}), medic dispatching`, 'ai');
+    else if (e.type === 'investigate_start') logLine(`medic investigating suspected contact`, 'ai');
+    else if (e.type === 'investigate_failed') logLine(`suspected contact unreachable, written off`, 'warn');
+    else if (e.type === 'false_alarm') logLine(`FALSE ALARM confirmed on site: heat source was not human`, 'warn');
     else if (e.type === 'stabilize_start') logLine(`medic stabilizing victim ${e.victim + 1}`, 'ai');
     else if (e.type === 'stabilized') logLine(`victim ${e.victim + 1} stabilized, extraction needed`, 'good');
     else if (e.type === 'pickup') logLine(`medic carrying victim ${e.victim + 1}`, 'ai');
@@ -323,15 +299,21 @@ async function onMissionEnd() {
 // ---------- main loop ----------
 
 let lastTick = 0;
+let speed = 2;
+window.setSpeed = (v) => { speed = v; };
 function loop(ts) {
   if (!game) newMission();
-  // sim runs at 4 ticks per real second (0.25 sim-seconds per tick = real time)
-  if (ts - lastTick >= 250 && !game.finished) {
+  // sim runs at 4 ticks per real second per 1x speed (0.25 sim-seconds per tick)
+  const interval = 250 / speed;
+  if (ts - lastTick >= interval && !game.finished) {
     game.tick();
     lastTick = ts;
     drainEvents();
   }
-  pumpPerception();
+  if (perception && game && !game.finished) {
+    perception.tick();
+    perception.pump();
+  }
   mapRenderer.render(game, ts);
   renderCamera();
   renderHud();
@@ -339,6 +321,14 @@ function loop(ts) {
 }
 
 $('new-mission').onclick = () => { seenEvents.clear(); newMission(); };
+const speedBtn = $('speed');
+if (speedBtn) {
+  speedBtn.onclick = () => {
+    speed = speed >= 4 ? 1 : speed * 2;
+    speedBtn.textContent = speed + 'x';
+  };
+  speedBtn.textContent = speed + 'x';
+}
 $('send').onclick = () => { sendCommand($('command-input').value); $('command-input').value = ''; };
 $('command-input').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { sendCommand($('command-input').value); $('command-input').value = ''; }

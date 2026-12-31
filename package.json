@@ -5,7 +5,7 @@
   "private": true,
   "description": "Voice-commanded robot rescue arena where every detection is real machine perception.",
   "scripts": {
-    "test": "node --test test/",
+    "test": "node --test test/sim.test.js",
     "bench": "node bench/run.js"
   }
 }

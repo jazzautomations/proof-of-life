@@ -1,0 +1,92 @@
+{
+  "results": [
+    {
+      "seed": 7,
+      "mode": "baseline",
+      "totalVictims": 4,
+      "extracted": 3,
+      "lost": 0,
+      "detected": 3,
+      "extractedPct": 0.75,
+      "exploredPct": 0.8310640443772063,
+      "missionSeconds": 600,
+      "perception": {
+        "attempts": 36,
+        "hits": 32,
+        "falseAlarms": 4,
+        "misses": 0
+      },
+      "victimDetails": [
+        {
+          "id": 0,
+          "detected": true,
+          "extracted": true,
+          "occluded": false
+        },
+        {
+          "id": 1,
+          "detected": true,
+          "extracted": true,
+          "occluded": true
+        },
+        {
+          "id": 2,
+          "detected": true,
+          "extracted": true,
+          "occluded": false
+        },
+        {
+          "id": 3,
+          "detected": false,
+          "extracted": false,
+          "occluded": true
+        }
+      ]
+    },
+    {
+      "seed": 7,
+      "mode": "ai",
+      "totalVictims": 4,
+      "extracted": 1,
+      "lost": 0,
+      "detected": 1,
+      "extractedPct": 0.25,
+      "exploredPct": 0.8320726172465961,
+      "missionSeconds": 600,
+      "perception": {
+        "attempts": 16,
+        "hits": 2,
+        "falseAlarms": 0,
+        "misses": 14
+      },
+      "victimDetails": [
+        {
+          "id": 0,
+          "detected": false,
+          "extracted": false,
+          "occluded": false
+        },
+        {
+          "id": 1,
+          "detected": false,
+          "extracted": false,
+          "occluded": true
+        },
+        {
+          "id": 2,
+          "detected": true,
+          "extracted": true,
+          "occluded": false
+        },
+        {
+          "id": 3,
+          "detected": false,
+          "extracted": false,
+          "occluded": true
+        }
+      ]
+    }
+  ],
+  "aiCalls": 63,
+  "ranAt": "2026-12-31T23:42:10.939Z"
+}

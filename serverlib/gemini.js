@@ -103,7 +103,7 @@ Also write one short radio-style acknowledgment sentence (max 12 words) confirmi
 Return ONLY json: {"directives": [...], "ack": "..."}`;
   const data = await post('gemini-helium', {
     contents: [{ parts: [{ text: prompt }] }],
-    generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },
+    generationConfig: { temperature: 0.2, responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } },
   });
   const txt = textOf(data);
   let parsed = null;
@@ -163,6 +163,27 @@ export async function scoreMission({ summary }) {
   return { score: a.score ?? null, probabilities: a.probabilities ?? null, confidence: a.confidence ?? 0 };
 }
 
+
+// ---- perception classifier: Decision 2 judges a zoomed heat-blob crop ----
+// The blob crop is produced by classical detection on camera pixels. The
+// model only answers what the heat source is, never where it is.
+
+export async function classifyBlob({ imageBase64 }) {
+  const input = [
+    { type: 'text', text: 'Zoomed thermal camera frame from a search-and-rescue robot, centered on one heat source inside a collapsed building. Living humans appear as a concentrated vertical torso-shaped mass with a hot core. Pipes are thin horizontal streaks, electrical panels are weak diffuse squares, machinery and residual fire are diffuse or geometric. Answer only whether the central heat source is a living human.' },
+    { type: 'image', data: imageBase64, mime_type: 'image/png' },
+  ];
+  const questions = {
+    is_living_human: {
+      type: 'noul',
+      instructions: 'Is the central heat source in this thermal closeup a living human survivor?',
+    },
+  };
+  const out = await decisions({ input, questions });
+  const a = out.answers?.is_living_human ?? {};
+  return { pYes: a.noul ?? 0, confidence: a.confidence ?? 0 };
+}
+
 // ---- transcription: gemini-transcribe-1 for push-to-talk commands ----
 
 export async function transcribe({ audioBase64, mimeType }) {
@@ -187,7 +208,7 @@ Key events: ${JSON.stringify(events.slice(-30))}
 Cover: victims extracted vs lost, detection performance including false alarms, notable tactical moments, one concrete improvement. Speak like a professional training debrief, not marketing. End with a one-line letter grade (A-F) for the commander's performance.`;
   const data = await post('gemini-helium', {
     contents: [{ parts: [{ text: prompt }] }],
-    generationConfig: { temperature: 0.4 },
+    generationConfig: { temperature: 0.4, thinkingConfig: { thinkingLevel: 'medium' } },
   });
   return { report: textOf(data) };
 }

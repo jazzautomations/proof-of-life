@@ -23,37 +23,57 @@ test('sim ticks and fog expands', () => {
   assert.ok(explored1 > explored0, 'fog should expand as robots explore');
 });
 
-test('perception confirmation detects victim and medic rescues', () => {
+test('reported detection near victim triggers rescue chain', () => {
   const w = generateWorld(7);
   const game = createSim(w);
   let ticks = 0;
   const maxTicks = 4000;
+  const reported = new Set();
   while (!game.finished && ticks++ < maxTicks) {
     game.tick();
-    // auto-confirm all perception at victim position (perfect perception oracle)
-    for (const p of [...game.pendingPerception]) {
-      game.applyPerception(p.id, {
-        points: p.targets.filter(t => t.kind === 'victim').map(t => ({ x: t.x, y: t.y, label: 'survivor' })),
-        source: 'oracle',
-      });
+    // oracle: report exact positions of victims in line of sight of any robot
+    for (const v of w.victims) {
+      if (v.detected || v.extracted || reported.has(v.id)) continue;
+      for (const r of game.robots) {
+        const dx = v.x - Math.floor(r.x), dy = v.y - Math.floor(r.y);
+        if (dx * dx + dy * dy <= r.sensor * r.sensor) {
+          game.reportDetection(v.x + 0.5, v.y + 0.5, 0.95, r.id);
+          reported.add(v.id);
+          break;
+        }
+      }
     }
   }
   const m = game.metrics;
   assert.ok(m, 'mission should finish within tick budget');
   assert.ok(m.extracted >= 1, `expected at least one extraction, got ${JSON.stringify(m)}`);
-  assert.ok(m.perception.hits >= 1, 'perception hits recorded');
+  assert.ok(m.perception.hits >= 1, 'detection hits recorded');
 });
 
-test('negative perception does not detect', () => {
+test('detection far from any victim spawns a suspected contact', () => {
   const w = generateWorld(11);
   const game = createSim(w);
-  for (let i = 0; i < 300; i++) {
-    game.tick();
-    for (const p of [...game.pendingPerception]) {
-      game.applyPerception(p.id, { points: [], noSurvivor: true, source: 'oracle' });
-    }
-  }
-  assert.strictEqual(game.metrics, null);
+  game.tick();
+  const out = game.reportDetection(30.5, 30.5, 0.8, 'scout');
+  assert.strictEqual(out.outcome, 'ghost');
+  assert.strictEqual(game.sim.contacts.length, 1);
   const detected = game.world.victims.filter(v => v.detected).length;
-  assert.strictEqual(detected, 0, 'no victim should be detected when perception says nothing');
+  assert.strictEqual(detected, 0, 'ghost must not detect a victim');
+});
+
+test('medic investigates ghost and clears it as false alarm', () => {
+  const w = generateWorld(11);
+  const game = createSim(w);
+  for (let i = 0; i < 5; i++) game.tick();
+  const out = game.reportDetection(30.5, 30.5, 0.8, 'scout');
+  assert.strictEqual(out.outcome, 'ghost');
+  let ticks = 0;
+  while (ticks++ < 3000 && game.sim.contacts[0].state === 'suspected') {
+    game.tick();
+  }
+  const c = game.sim.contacts[0];
+  assert.ok(['cleared', 'unreachable'].includes(c.state), `contact resolved, got ${c.state}`);
+  if (c.state === 'cleared') {
+    assert.ok(game.sim.log.some(e => e.type === 'false_alarm'), 'false alarm event emitted');
+  }
 });

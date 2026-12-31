@@ -2,6 +2,7 @@
 // frames in browser (ImageData) and Node (PNG encode) so perception input
 // is the same in play and in benchmark.
 import { TILE, tileAt } from './world.js';
+import { lineOfSight } from './pathfind.js';
 
 // Render a robot camera viewport into an RGBA Uint8Array.
 // vx, vy: center cell. radius: cells visible in each direction.
@@ -76,14 +77,22 @@ export function renderViewport(world, cx, cy, radius, cellPx = 16, timeTick = 0)
     }
   };
 
+  const blockedForLos = (x, y) => {
+    const t = tileAt(world, x, y);
+    return t === TILE.WALL || t === TILE.DEBRIS || t === TILE.VOID;
+  };
+  const visibleFromCam = (wx, wy) => lineOfSight(cx, cy, wx, wy, blockedForLos);
+
   for (const v of world.victims) {
     if (v.extracted) continue;
     if (Math.abs(v.x - cx) <= radius && Math.abs(v.y - cy) <= radius) {
+      if (!visibleFromCam(v.x, v.y)) continue;
       addGlow(v.x, v.y, v.heat * (v.decay * 0.7 + 0.3), 'victim', v.occluded, v.id * 31 + 5);
     }
   }
   world.decoys.forEach((d) => {
     if (Math.abs(d.x - cx) <= radius && Math.abs(d.y - cy) <= radius) {
+      if (!visibleFromCam(d.x, d.y)) return;
       addGlow(d.x, d.y, d.heat, d.kind, false, d.x * 17 + d.y);
     }
   });
