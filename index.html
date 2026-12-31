@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROOF OF LIFE: robot rescue arena</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">
+      <span class="logo">PROOF OF LIFE</span>
+      <span class="tagline">every detection is real machine perception</span>
+    </div>
+    <div class="mission-clock">
+      <span id="clock">10:00</span>
+      <span class="clock-label">mission time</span>
+    </div>
+  </header>
+
+  <main>
+    <section id="map-panel">
+      <canvas id="tactical" width="960" height="640"></canvas>
+      <div id="map-overlay">
+        <div id="scenario-bar">
+          <button id="new-mission">NEW MISSION</button>
+          <span id="mission-status">explore the building. find the living.</span>
+        </div>
+      </div>
+    </section>
+
+    <aside id="side-panel">
+      <div id="camera-box">
+        <div class="panel-title">ROBOT CAMERA <span id="camera-label">scout</span></div>
+        <canvas id="camera" width="240" height="240"></canvas>
+        <div id="perception-status">sensors idle</div>
+      </div>
+
+      <div id="team-box">
+        <div class="panel-title">TEAM</div>
+        <div id="robot-list"></div>
+      </div>
+
+      <div id="vitals-box">
+        <div class="panel-title">VICTIMS</div>
+        <div id="victim-list">unknown, search the building</div>
+      </div>
+    </aside>
+  </main>
+
+  <section id="console-panel">
+    <div id="log"></div>
+    <div id="command-row">
+      <button id="ptt" title="hold to talk">🎙</button>
+      <input id="command-input" type="text" placeholder='try: "scout, sweep the north rooms. heavy, clear debris near the east corridor"' autocomplete="off">
+      <button id="send">SEND</button>
+    </div>
+  </section>
+
+  <div id="report-modal" class="hidden">
+    <div id="report-card">
+      <h2>AFTER ACTION REPORT</h2>
+      <div id="report-metrics"></div>
+      <div id="report-text">generating...</div>
+      <button id="close-report">CLOSE</button>
+    </div>
+  </div>
+
+  <footer>
+    <span>training simulation. not a real dispatch system. powered by Gemini Robotics ER 2, Helium, Decision 2.</span>
+  </footer>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

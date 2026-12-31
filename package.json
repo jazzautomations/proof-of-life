@@ -1,0 +1,11 @@
+{
+  "name": "proof-of-life",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "description": "Voice-commanded robot rescue arena where every detection is real machine perception.",
+  "scripts": {
+    "test": "node --test test/",
+    "bench": "node bench/run.js"
+  }
+}

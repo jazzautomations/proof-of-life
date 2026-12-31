@@ -1,0 +1,71 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+  --bg: #04060a;
+  --panel: #0a101c;
+  --line: #1c2a40;
+  --text: #c9d6e8;
+  --dim: #5a6f8f;
+  --accent: #4da3ff;
+  --warn: #ffb347;
+  --good: #5ee6a8;
+  --bad: #ff5050;
+}
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 13px;
+  overflow-x: hidden;
+}
+#app { max-width: 1280px; margin: 0 auto; padding: 10px 14px; display: flex; flex-direction: column; min-height: 100vh; }
+header { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 4px 12px; border-bottom: 1px solid var(--line); }
+.logo { font-size: 20px; font-weight: 700; letter-spacing: 3px; color: #fff; }
+.tagline { color: var(--dim); font-size: 11px; margin-left: 12px; }
+.mission-clock { text-align: right; }
+#clock { font-size: 22px; color: var(--warn); font-weight: 700; }
+.clock-label { display: block; font-size: 9px; color: var(--dim); letter-spacing: 2px; }
+main { display: flex; gap: 12px; margin-top: 12px; flex: 1; }
+#map-panel { flex: 1; position: relative; }
+#tactical { width: 100%; border: 1px solid var(--line); border-radius: 4px; display: block; background: #04060a; }
+#map-overlay { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; justify-content: space-between; pointer-events: none; }
+#scenario-bar { display: flex; gap: 10px; align-items: center; pointer-events: auto; }
+#mission-status { color: var(--dim); font-size: 11px; text-shadow: 0 1px 2px #000; }
+button { background: var(--panel); color: var(--accent); border: 1px solid var(--line); padding: 6px 14px; font-family: inherit; font-size: 11px; letter-spacing: 1px; cursor: pointer; border-radius: 3px; }
+button:hover { border-color: var(--accent); }
+#side-panel { width: 270px; display: flex; flex-direction: column; gap: 12px; }
+#camera-box, #team-box, #vitals-box { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 10px; }
+.panel-title { font-size: 10px; letter-spacing: 2px; color: var(--dim); margin-bottom: 8px; }
+#camera { width: 100%; border: 1px solid var(--line); border-radius: 2px; image-rendering: pixelated; display: block; }
+#perception-status { font-size: 10px; color: var(--warn); margin-top: 6px; min-height: 14px; }
+.robot-row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid rgba(28,42,64,0.5); cursor: pointer; }
+.robot-row.selected { background: rgba(77,163,255,0.08); }
+.robot-row .rname { font-weight: 700; }
+.robot-row .rstate { color: var(--dim); font-size: 11px; }
+#victim-list { font-size: 11px; color: var(--dim); }
+.victim-row { display: flex; justify-content: space-between; padding: 3px 0; }
+.victim-row .vdecay { color: var(--warn); }
+.victim-row.extracted { color: var(--good); }
+.victim-row.lost { color: var(--bad); text-decoration: line-through; }
+#console-panel { margin-top: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
+#log { height: 110px; overflow-y: auto; padding: 8px 10px; font-size: 11px; line-height: 1.6; }
+#log .l-time { color: var(--dim); margin-right: 8px; }
+#log .l-detection { color: var(--bad); }
+#log .l-ai { color: var(--accent); }
+#log .l-good { color: var(--good); }
+#log .l-warn { color: var(--warn); }
+#command-row { display: flex; gap: 8px; padding: 8px; border-top: 1px solid var(--line); }
+#command-input { flex: 1; background: #060b14; border: 1px solid var(--line); color: var(--text); padding: 8px 12px; font-family: inherit; font-size: 12px; border-radius: 3px; }
+#command-input:focus { outline: none; border-color: var(--accent); }
+#ptt { min-width: 44px; }
+#ptt.recording { background: var(--bad); color: #fff; border-color: var(--bad); }
+#report-modal { position: fixed; inset: 0; background: rgba(2,4,8,0.85); display: flex; align-items: center; justify-content: center; z-index: 10; }
+#report-modal.hidden { display: none; }
+#report-card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; max-width: 640px; width: 90%; padding: 24px; }
+#report-card h2 { letter-spacing: 3px; font-size: 16px; margin-bottom: 14px; color: #fff; }
+#report-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+.metric { background: #060b14; padding: 8px; border-radius: 3px; text-align: center; }
+.metric .mval { font-size: 20px; font-weight: 700; color: var(--accent); }
+.metric .mlabel { font-size: 9px; color: var(--dim); letter-spacing: 1px; }
+#report-text { font-size: 12px; line-height: 1.7; white-space: pre-wrap; color: var(--text); margin-bottom: 16px; }
+footer { padding: 10px 4px; color: var(--dim); font-size: 10px; text-align: center; }
+
