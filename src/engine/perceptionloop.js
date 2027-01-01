@@ -6,14 +6,14 @@
 import { renderViewport } from './softrender.js';
 import { detectBlobs, blobToCell } from './blobdetect.js';
 
-const DEDUPE_RADIUS = 1.8;      // cells: blobs this close to a cached verdict are the same source
+const DEDUPE_RADIUS = 2.6;      // cells: blobs this close to a cached verdict are the same source
 const NEGATIVE_TTL = 900;       // ticks before a negative verdict may be retried
 const SCAN_MOVE_TICKS = 26;     // stationary robots rescan at this cadence
 const CLOSEUP_RADIUS = 2;       // cells around blob in the zoomed crop
 const CLOSEUP_CELL_PX = 30;     // 150px closeup image
 const SCAN_CELL_PX = 16;
 
-export function createPerceptionLoop({ sim, world, classify, encodeFrame, onEvent, threshold = 0.5 }) {
+export function createPerceptionLoop({ sim, world, classify, encodeFrame, onEvent, threshold = 0.7 }) {
   const cache = [];             // { x, y, positive, tick }
   const scanState = new Map();  // robotId -> { cx, cy, lastTick }
   const queue = [];             // pending blob crops to classify
@@ -70,7 +70,19 @@ export function createPerceptionLoop({ sim, world, classify, encodeFrame, onEven
       cache.push({ x: job.x, y: job.y, positive, tick: sim.sim.tick, pYes: out.pYes });
       if (positive) {
         stats.positives++;
-        sim.reportDetection(job.x, job.y, out.pYes, job.robotId);
+        // refine position: re-detect the heat centroid in the zoomed closeup,
+        // which has much finer resolution than the scan frame
+        const cxr = Math.max(1, Math.min(world.w - 2, Math.round(job.x)));
+        const cyr = Math.max(1, Math.min(world.h - 2, Math.round(job.y)));
+        const inner = detectBlobs(job.crop);
+        let rx = job.x, ry = job.y;
+        if (inner.length > 0) {
+          const best = inner[0];
+          const x0 = cxr - CLOSEUP_RADIUS, y0 = cyr - CLOSEUP_RADIUS;
+          rx = x0 + best.px / CLOSEUP_CELL_PX;
+          ry = y0 + best.py / CLOSEUP_CELL_PX;
+        }
+        sim.reportDetection(rx, ry, out.pYes, job.robotId);
       } else {
         stats.negatives++;
       }

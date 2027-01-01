@@ -46,7 +46,7 @@ export function renderViewport(world, cx, cy, radius, cellPx = 16, timeTick = 0)
   }
 
   // thermal glow pass: victims and decoys radiate heat
-  const addGlow = (wx, wy, heat, shape, occluded, seed) => {
+  const addGlow = (wx, wy, heat, shape, occlusion, seed) => {
     const cxp = (wx - x0 + 0.5) * cellPx;
     const cyp = (wy - y0 + 0.5) * cellPx;
     const glowR = cellPx * (1.6 + heat * 1.2);
@@ -63,9 +63,12 @@ export function renderViewport(world, cx, cy, radius, cellPx = 16, timeTick = 0)
           const core = Math.exp(-((dx / (glowR * 0.35)) ** 2 + (dy / (glowR * 0.55)) ** 2) * 2.0);
           intensity = intensity * 0.45 + core * heat * 0.8;
         }
-        if (occluded) {
-          const occ = noise(Math.floor(px / 4), Math.floor(py / 4), seed);
-          if (occ > 0.55) intensity *= 0.15;
+        if (occlusion > 0) {
+          // buried heat diffuses through rubble: weaker and softer but still
+          // centered on the victim. mild texture, no fragmentation.
+          const soft = 1 - occlusion * 0.72;
+          const tex = 0.8 + noise(Math.floor(px / 6), Math.floor(py / 6), seed) * 0.4;
+          intensity *= soft * tex;
         }
         if (intensity < 0.02) continue;
         const i = (py * W + px) * 4;
@@ -85,9 +88,10 @@ export function renderViewport(world, cx, cy, radius, cellPx = 16, timeTick = 0)
 
   for (const v of world.victims) {
     if (v.extracted) continue;
+    if (v.stabilized) continue; // packaged in thermal wrap, heat shielded
     if (Math.abs(v.x - cx) <= radius && Math.abs(v.y - cy) <= radius) {
       if (!visibleFromCam(v.x, v.y)) continue;
-      addGlow(v.x, v.y, v.heat * (v.decay * 0.7 + 0.3), 'victim', v.occluded, v.id * 31 + 5);
+      addGlow(v.x, v.y, v.heat * (v.decay * 0.7 + 0.3), 'victim', v.occlusion ?? 0, v.id * 31 + 5);
     }
   }
   world.decoys.forEach((d) => {

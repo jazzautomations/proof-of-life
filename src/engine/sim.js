@@ -130,12 +130,19 @@ export function createSim(world, opts = {}) {
   function reportDetection(x, y, confidence, robotId) {
     let best = null, bestDist = Infinity;
     for (const v of world.victims) {
-      if (v.detected || v.extracted || v.decay <= 0) continue;
+      if (v.extracted || v.decay <= 0) continue;
       const d = Math.hypot(x - (v.x + 0.5), y - (v.y + 0.5));
       if (d < bestDist) { bestDist = d; best = v; }
     }
     const record = { x, y, confidence, robotId, tick: sim.tick };
     if (best && bestDist <= DETECT_TOLERANCE) {
+      if (best.detected) {
+        // heat matches a victim we already track: reconfirmation, no cost
+        record.outcome = 'reconfirm';
+        record.victimId = best.id;
+        sim.detectionLog.push(record);
+        return { outcome: 'reconfirm', victimId: best.id };
+      }
       best.detected = true;
       record.outcome = 'victim';
       record.victimId = best.id;
@@ -399,6 +406,13 @@ export function createSim(world, opts = {}) {
       if (world.grid[i] === TILE.DEBRIS) {
         world.grid[i] = TILE.FLOOR;
         emit('cleared', { robot: r.id, x: a.x, y: a.y });
+        for (const v of world.victims) {
+          if (v.extracted || !(v.occlusion > 0)) continue;
+          if (Math.abs(v.x - a.x) + Math.abs(v.y - a.y) <= 3) {
+            v.occlusion = Math.max(0, v.occlusion - 0.35);
+            emit('occlusion_reduced', { victim: v.id, occlusion: +v.occlusion.toFixed(2) });
+          }
+        }
       }
       const o = sim.orders[r.id];
       if (o.type !== 'clear') sim.orders[r.id] = o;

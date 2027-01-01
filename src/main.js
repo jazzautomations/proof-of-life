@@ -19,8 +19,11 @@ let reportRequested = false;
 const mapRenderer = createMapRenderer(tactical);
 
 function newMission() {
-  seed = Math.floor(Math.random() * 100000);
-  const world = generateWorld(seed);
+  let world = null;
+  while (!world) {
+    seed = Math.floor(Math.random() * 100000);
+    world = generateWorld(seed);
+  }
   game = createSim(world);
   perception = createPerceptionLoop({
     sim: game, world,
@@ -54,6 +57,17 @@ function fmtTime(sec) {
 // ---------- perception orchestration ----------
 // Honest pipeline: classical blob detection on camera pixels proposes heat
 // sources, Decision 2 classifies each zoomed crop as living human or not.
+
+async function frameToPng(frame) {
+  const c = document.createElement('canvas');
+  c.width = frame.width; c.height = frame.height;
+  const x = c.getContext('2d');
+  const img = x.createImageData(frame.width, frame.height);
+  img.data.set(frame.data);
+  x.putImageData(img, 0, 0);
+  const url = c.toDataURL('image/png');
+  return url.split(',')[1];
+}
 
 async function classifyRemote(imageBase64) {
   const res = await fetch('/api/classify', {
