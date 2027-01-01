@@ -17,7 +17,7 @@ const DETECT_TOLERANCE = 2.2; // cells
 
 export function createSim(world, opts = {}) {
   const tickSeconds = opts.tickSeconds ?? 0.25;
-  const missionSeconds = opts.missionSeconds ?? 600;
+  const missionSeconds = opts.missionSeconds ?? 480;
   const decayPerSecond = opts.decayPerSecond ?? (1 / 620);
 
   const robots = [

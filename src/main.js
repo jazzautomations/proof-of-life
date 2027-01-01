@@ -19,7 +19,12 @@ let reportRequested = false;
 const mapRenderer = createMapRenderer(tactical);
 
 function newMission() {
+  const forced = new URLSearchParams(location.search).get('seed');
   let world = null;
+  if (forced != null && generateWorld(Number(forced))) {
+    seed = Number(forced);
+    world = generateWorld(seed);
+  }
   while (!world) {
     seed = Math.floor(Math.random() * 100000);
     world = generateWorld(seed);
@@ -317,7 +322,7 @@ async function onMissionEnd() {
 
 let lastTick = 0;
 let lastEvents = [];
-let speed = 2;
+let speed = 4;
 window.setSpeed = (v) => { speed = v; };
 function loop(ts) {
   if (!game) newMission();
@@ -333,6 +338,15 @@ function loop(ts) {
     perception.pump();
   }
   mapRenderer.render(game, ts, perception ? perception.getAnomalies() : []);
+  window.__pol = {
+    time: game.sim.time, tick: game.sim.tick, finished: game.finished,
+    percepStats: perception ? perception.stats : null,
+    anomalies: perception ? perception.getAnomalies().length : 0,
+    detections: game.sim.detectionLog.length,
+    contacts: game.sim.contacts.length,
+    victimsDetected: game.world.victims.filter(v => v.detected).length,
+    victimsExtracted: game.world.victims.filter(v => v.extracted).length,
+  };
   renderCamera();
   renderHud();
   requestAnimationFrame(loop);
