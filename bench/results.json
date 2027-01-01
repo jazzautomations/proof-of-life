@@ -44,7 +44,7 @@
       "exploredPct": 0.832576903681291,
       "missionSeconds": 600,
       "perception": {
-        "attempts": 4,
+        "attempts": 5,
         "hits": 3,
         "falseAlarms": 0,
         "ghostsCleared": 0
@@ -55,9 +55,9 @@
       "scans": 999,
       "blobs": 360,
       "classifyCalls": 13,
-      "positives": 4,
+      "positives": 5,
       "negatives": 8,
-      "errors": 1
+      "errors": 0
     },
     "classifyEvents": [
       {
@@ -102,11 +102,237 @@
       },
       {
         "t": "classify_positive",
+        "p": 0.85
+      },
+      {
+        "t": "classify_positive",
         "p": 0.81
       },
       {
         "t": "classify_negative",
         "p": 0.09
+      }
+    ]
+  },
+  {
+    "mode": "oracle",
+    "seed": 12,
+    "ticks": 2114,
+    "detectTimes": {
+      "0": 80,
+      "1": 32,
+      "2": 63,
+      "3": 55
+    },
+    "metrics": {
+      "totalVictims": 4,
+      "extracted": 4,
+      "lost": 0,
+      "detected": 4,
+      "extractedPct": 1,
+      "exploredPct": 0.8943589743589744,
+      "missionSeconds": 529,
+      "perception": {
+        "attempts": 4,
+        "hits": 4,
+        "falseAlarms": 0,
+        "ghostsCleared": 0
+      }
+    },
+    "calls": 0
+  },
+  {
+    "mode": "ai",
+    "seed": 12,
+    "ticks": 2400,
+    "detectTimes": {
+      "1": 32,
+      "2": 61,
+      "3": 54
+    },
+    "metrics": {
+      "totalVictims": 4,
+      "extracted": 3,
+      "lost": 0,
+      "detected": 3,
+      "extractedPct": 0.75,
+      "exploredPct": 0.8943589743589744,
+      "missionSeconds": 600,
+      "perception": {
+        "attempts": 4,
+        "hits": 3,
+        "falseAlarms": 0,
+        "ghostsCleared": 0
+      }
+    },
+    "calls": 12,
+    "loopStats": {
+      "scans": 1346,
+      "blobs": 581,
+      "classifyCalls": 12,
+      "positives": 4,
+      "negatives": 8,
+      "errors": 0
+    },
+    "classifyEvents": [
+      {
+        "t": "classify_negative",
+        "p": 0.1
+      },
+      {
+        "t": "classify_positive",
+        "p": 0.86
+      },
+      {
+        "t": "classify_positive",
+        "p": 0.83
+      },
+      {
+        "t": "classify_positive",
+        "p": 0.85
+      },
+      {
+        "t": "classify_positive",
+        "p": 0.73
+      },
+      {
+        "t": "classify_negative",
+        "p": 0.51
+      },
+      {
+        "t": "classify_negative",
+        "p": 0.11
+      },
+      {
+        "t": "classify_negative",
+        "p": 0.12
+      },
+      {
+        "t": "classify_negative",
+        "p": 0.03
+      },
+      {
+        "t": "classify_negative",
+        "p": 0.02
+      },
+      {
+        "t": "classify_negative",
+        "p": 0.02
+      },
+      {
+        "t": "classify_negative",
+        "p": 0.31
+      }
+    ]
+  },
+  {
+    "mode": "oracle",
+    "seed": 42,
+    "ticks": 2400,
+    "detectTimes": {
+      "0": 131,
+      "3": 105,
+      "4": 131,
+      "5": 197
+    },
+    "metrics": {
+      "totalVictims": 6,
+      "extracted": 2,
+      "lost": 0,
+      "detected": 4,
+      "extractedPct": 0.3333333333333333,
+      "exploredPct": 0.6927056389032592,
+      "missionSeconds": 600,
+      "perception": {
+        "attempts": 4,
+        "hits": 4,
+        "falseAlarms": 0,
+        "ghostsCleared": 0
+      }
+    },
+    "calls": 0
+  },
+  {
+    "mode": "ai",
+    "seed": 42,
+    "ticks": 2400,
+    "detectTimes": {
+      "0": 126,
+      "1": 529,
+      "3": 76
+    },
+    "metrics": {
+      "totalVictims": 6,
+      "extracted": 2,
+      "lost": 0,
+      "detected": 3,
+      "extractedPct": 0.3333333333333333,
+      "exploredPct": 0.8660113812726332,
+      "missionSeconds": 600,
+      "perception": {
+        "attempts": 3,
+        "hits": 3,
+        "falseAlarms": 0,
+        "ghostsCleared": 0
+      }
+    },
+    "calls": 12,
+    "loopStats": {
+      "scans": 994,
+      "blobs": 418,
+      "classifyCalls": 12,
+      "positives": 3,
+      "negatives": 9,
+      "errors": 0
+    },
+    "classifyEvents": [
+      {
+        "t": "classify_negative",
+        "p": 0.15
+      },
+      {
+        "t": "classify_positive",
+        "p": 0.73
+      },
+      {
+        "t": "classify_positive",
+        "p": 0.84
+      },
+      {
+        "t": "classify_negative",
+        "p": 0.07
+      },
+      {
+        "t": "classify_negative",
+        "p": 0.45
+      },
+      {
+        "t": "classify_negative",
+        "p": 0.07
+      },
+      {
+        "t": "classify_negative",
+        "p": 0.53
+      },
+      {
+        "t": "classify_negative",
+        "p": 0.12
+      },
+      {
+        "t": "classify_negative",
+        "p": 0.02
+      },
+      {
+        "t": "classify_negative",
+        "p": 0.05
+      },
+      {
+        "t": "classify_negative",
+        "p": 0.04
+      },
+      {
+        "t": "classify_positive",
+        "p": 0.73
       }
     ]
   }

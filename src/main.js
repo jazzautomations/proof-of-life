@@ -80,6 +80,9 @@ async function classifyRemote(imageBase64) {
 }
 
 function onPerceptionEvent(e) {
+  if (e.type === 'classify_negative' && e.pYes >= 0.12) {
+    logLine(`heat anomaly at ${Math.round(e.x)},${Math.round(e.y)}, signature unclear (p=${e.pYes.toFixed(2)}), consider clearing rubble nearby`, 'warn');
+  }
   if (e.type === 'classify_positive') {
     $('perception-status').textContent = `heat source classified HUMAN p=${e.pYes.toFixed(2)}`;
   } else if (e.type === 'classify_negative') {
@@ -313,6 +316,7 @@ async function onMissionEnd() {
 // ---------- main loop ----------
 
 let lastTick = 0;
+let lastEvents = [];
 let speed = 2;
 window.setSpeed = (v) => { speed = v; };
 function loop(ts) {
@@ -320,15 +324,15 @@ function loop(ts) {
   // sim runs at 4 ticks per real second per 1x speed (0.25 sim-seconds per tick)
   const interval = 250 / speed;
   if (ts - lastTick >= interval && !game.finished) {
-    game.tick();
+    lastEvents = game.tick();
     lastTick = ts;
     drainEvents();
   }
   if (perception && game && !game.finished) {
-    perception.tick();
+    perception.tick(lastEvents);
     perception.pump();
   }
-  mapRenderer.render(game, ts);
+  mapRenderer.render(game, ts, perception ? perception.getAnomalies() : []);
   renderCamera();
   renderHud();
   requestAnimationFrame(loop);

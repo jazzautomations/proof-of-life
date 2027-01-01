@@ -5,7 +5,7 @@ import { ROBOT_TYPES } from '../engine/sim.js';
 export function createMapRenderer(canvas) {
   const ctx = canvas.getContext('2d');
 
-  function render(game, timeMs) {
+  function render(game, timeMs, anomalies = []) {
     const world = game.world;
     const sim = game.sim;
     const W = world.w, H = world.h;
@@ -65,6 +65,39 @@ export function createMapRenderer(canvas) {
       ctx.beginPath();
       ctx.arc(r.x * cw, r.y * ch, r.sensor * cw, 0, Math.PI * 2);
       ctx.stroke();
+    }
+
+    // heat anomalies: uncertain signatures the classifier rejected but
+    // could not rule out. pulsing amber diamonds, invite investigation.
+    for (const a of anomalies) {
+      if (sim.fog[Math.floor(a.y) * W + Math.floor(a.x)] !== 1) continue;
+      const px = a.x * cw, py = a.y * ch;
+      const pulse = 0.5 + Math.sin(t * 3 + a.x) * 0.5;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(Math.PI / 4);
+      ctx.strokeStyle = `rgba(255,190,80,${0.35 + pulse * 0.45})`;
+      ctx.lineWidth = 1.5;
+      const sz = cw * (0.5 + pulse * 0.2);
+      ctx.strokeRect(-sz / 2, -sz / 2, sz, sz);
+      ctx.restore();
+    }
+
+    // suspected contacts: reported as human, awaiting investigation
+    for (const c of sim.contacts ?? []) {
+      if (c.state !== 'suspected') continue;
+      const px = (c.x + 0.5) * cw, py = (c.y + 0.5) * ch;
+      const pulse = 0.6 + Math.sin(t * 5 + c.id) * 0.4;
+      ctx.strokeStyle = `rgba(255,230,120,${0.4 + pulse * 0.5})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(px, py, cw * 0.8, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = `rgba(255,230,120,0.9)`;
+      ctx.font = `bold ${Math.max(8, cw * 0.7)}px monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('?', px, py);
     }
 
     // victims: only detected ones appear on tactical map

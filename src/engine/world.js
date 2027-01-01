@@ -80,7 +80,7 @@ function tryGenerate(seed, W, H) {
     victims.push({
       id: victims.length, x, y,
       heat: 0.55 + rng.next() * 0.45,       // thermal signature strength
-      occlusion: rng.chance(0.35) ? 0.55 + rng.next() * 0.3 : 0,  // burial depth 0-1, reduced when debris nearby is cleared
+      occlusion: rng.chance(0.35) ? 0.5 + rng.next() * 0.25 : 0,  // burial depth 0-1, reduced when debris nearby is cleared
       detected: false, stabilized: false, extracted: false,
       decay: 1.0,
     });

@@ -409,7 +409,7 @@ export function createSim(world, opts = {}) {
         for (const v of world.victims) {
           if (v.extracted || !(v.occlusion > 0)) continue;
           if (Math.abs(v.x - a.x) + Math.abs(v.y - a.y) <= 3) {
-            v.occlusion = Math.max(0, v.occlusion - 0.35);
+            v.occlusion = Math.max(0, v.occlusion - 0.45);
             emit('occlusion_reduced', { victim: v.id, occlusion: +v.occlusion.toFixed(2) });
           }
         }

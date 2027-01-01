@@ -100,9 +100,31 @@ export function createPerceptionLoop({ sim, world, classify, encodeFrame, onEven
     }
   }
 
+  function invalidateNear(x, y, radius) {
+    // debris cleared near a cached negative: the signature may have changed,
+    // allow rescan. physically this is heat diffusion paths opening up.
+    for (let i = cache.length - 1; i >= 0; i--) {
+      const c = cache[i];
+      if (!c.positive && Math.abs(c.x - x) + Math.abs(c.y - y) <= radius) {
+        cache.splice(i, 1);
+      }
+    }
+  }
+
+  function getAnomalies() {
+    // uncertain heat sources: rejected as human but not confidently enough
+    // to ignore. these are where commanders should look harder.
+    return cache
+      .filter(c => !c.positive && c.pYes >= 0.12 && sim.sim.tick - c.tick < NEGATIVE_TTL)
+      .map(c => ({ x: c.x, y: c.y, pYes: c.pYes, tick: c.tick }));
+  }
+
   return {
-    stats, queue,
-    tick() {
+    stats, queue, getAnomalies,
+    tick(events = []) {
+      for (const e of events) {
+        if (e.type === 'cleared') invalidateNear(e.x, e.y, 4);
+      }
       for (const r of sim.robots) {
         if (robotDueScan(r)) scanRobot(r);
       }

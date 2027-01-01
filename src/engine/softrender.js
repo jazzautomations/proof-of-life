@@ -58,17 +58,21 @@ export function renderViewport(world, cx, cy, radius, cellPx = 16, timeTick = 0)
         const d = Math.sqrt(dx * dx + dy * dy) / glowR;
         if (d > 1) continue;
         let intensity = Math.exp(-d * d * 3.2) * heat;
-        // human victims have a torso-like vertical mass with a hotter core
+        // human victims have a torso-like vertical mass with a hotter core.
+        // burial destroys the sharp core first (heat diffuses through rubble)
+        // while the wide diffuse halo survives longer. this is what makes
+        // clearing debris reveal the human shape progressively.
         if (shape === 'victim') {
-          const core = Math.exp(-((dx / (glowR * 0.35)) ** 2 + (dy / (glowR * 0.55)) ** 2) * 2.0);
-          intensity = intensity * 0.45 + core * heat * 0.8;
+          const coreRaw = Math.exp(-((dx / (glowR * 0.35)) ** 2 + (dy / (glowR * 0.55)) ** 2) * 2.0);
+          const haloK = 1 - occlusion * 0.55;
+          const coreK = Math.pow(1 - occlusion, 1.6);
+          intensity = intensity * 0.45 * haloK + coreRaw * heat * 0.8 * coreK;
+        } else if (occlusion > 0) {
+          intensity *= 1 - occlusion * 0.6;
         }
         if (occlusion > 0) {
-          // buried heat diffuses through rubble: weaker and softer but still
-          // centered on the victim. mild texture, no fragmentation.
-          const soft = 1 - occlusion * 0.72;
-          const tex = 0.8 + noise(Math.floor(px / 6), Math.floor(py / 6), seed) * 0.4;
-          intensity *= soft * tex;
+          const tex = 0.85 + noise(Math.floor(px / 6), Math.floor(py / 6), seed) * 0.3;
+          intensity *= tex;
         }
         if (intensity < 0.02) continue;
         const i = (py * W + px) * 4;
