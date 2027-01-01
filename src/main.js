@@ -37,6 +37,8 @@ function newMission() {
     onEvent: onPerceptionEvent,
   });
   reportRequested = false;
+  deepScansLeft = 3;
+  $('ds-count').textContent = 3;
   $('report-modal').classList.add('hidden');
   $('log').innerHTML = '';
   logLine(`mission started. building seed ${seed}. find the living.`, 'ai');
@@ -369,5 +371,39 @@ $('ptt').addEventListener('pointerdown', startPtt);
 $('ptt').addEventListener('pointerup', stopPtt);
 $('ptt').addEventListener('pointerleave', stopPtt);
 $('close-report').onclick = () => $('report-modal').classList.add('hidden');
+
+// ---------- deep scan: scarce ER 2 spatial analysis ----------
+let deepScansLeft = 3;
+$('deep-scan').onclick = async () => {
+  if (!game || deepScansLeft <= 0) return;
+  const r = game.robots.find(rb => rb.id === selectedRobot) ?? game.robots[0];
+  const cx = Math.floor(r.x), cy = Math.floor(r.y);
+  const radius = r.sensor + 1;
+  deepScansLeft--;
+  $('ds-count').textContent = deepScansLeft;
+  logLine(`deep scan uplink requested on ${r.id} camera, ER 2 analyzing`, 'ai');
+  try {
+    const frame = renderViewport(game.world, cx, cy, radius, 16, game.sim.tick);
+    const png = await frameToPng(frame);
+    const res = await fetch('/api/perceive', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ imageBase64: png }),
+    });
+    if (!res.ok) throw new Error('status ' + res.status);
+    const out = await res.json();
+    const cells = radius * 2 + 1;
+    const x0 = cx - radius, y0 = cy - radius;
+    if ((out.points ?? []).length === 0) {
+      logLine(`deep scan complete: no signs of life in frame (${(out.latencyMs / 1000).toFixed(1)}s)`, 'warn');
+    }
+    for (const pt of out.points ?? []) {
+      const wx = x0 + (pt.nx / 1000) * cells, wy = y0 + (pt.ny / 1000) * cells;
+      logLine(`deep scan: ER 2 points at ${wx.toFixed(0)},${wy.toFixed(0)}: ${pt.label || 'possible survivor'}`, 'l-detection');
+    }
+  } catch (e) {
+    logLine('deep scan uplink unavailable, quota or network exhausted', 'warn');
+  }
+};
 
 requestAnimationFrame(loop);
